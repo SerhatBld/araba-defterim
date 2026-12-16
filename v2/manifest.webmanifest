@@ -1,0 +1,17 @@
+{
+ "name": "Araba Defterim",
+ "short_name": "Araba Defterim",
+ "lang": "tr",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#f6f1e7",
+ "theme_color": "#f6f1e7",
+ "icons": [
+  {
+   "src": "ikon.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  }
+ ]
+}
