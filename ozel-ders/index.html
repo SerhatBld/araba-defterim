@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Özel Ders Defteri</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ders Defteri">
+<meta name="theme-color" content="#f3f1fa">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="ikon.png">
+<style>
+:root{--bg:#f3f1fa;--card:#fff;--soft:#f0ecfb;--ink:#241f38;--muted:#655f7d;--acc:#5b3fc4;--accsoft:#e7dffc;--line:#dfd9f0;--good:#1c7a4a;--goodsoft:#dcf0e4;--bad:#b4471d;--badsoft:#fbe5d8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;min-height:100vh}
+.app{max-width:640px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(40px + env(safe-area-inset-bottom))}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.top h1{font-size:1.25em;margin:0}
+.btn{border:2px solid var(--line);background:var(--card);padding:11px 15px;border-radius:14px;font-weight:800;min-height:48px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.ok{background:var(--goodsoft);border-color:var(--goodsoft);color:var(--good)}
+.btn.wa{background:#1fa855;border-color:#1fa855;color:#fff}
+.btn.sm{padding:8px 12px;min-height:42px;font-size:.88em}
+.btn.block{width:100%;margin-top:10px}
+.btn.danger{color:var(--bad)}
+.hero{background:var(--acc);color:#fff;border-radius:22px;padding:18px;margin-bottom:14px}
+.hero .l{font-weight:700;opacity:.9}.hero .n{font-size:2.5em;font-weight:800;line-height:1.1;margin:4px 0 6px}
+.hero .d{font-size:.88em;opacity:.9}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.st .h{display:flex;justify-content:space-between;align-items:center;gap:8px;border:0;background:none;padding:0 0 12px;width:100%;text-align:left}
+.st .h b{font-size:1.1em;overflow-wrap:anywhere;min-width:0}.st .h small{display:block;color:var(--muted);font-size:.78em}
+.chip{border-radius:99px;padding:5px 12px;font-weight:800;font-size:.84em;white-space:nowrap}
+.chip.bad{background:var(--badsoft);color:var(--bad)}.chip.good{background:var(--goodsoft);color:var(--good)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.demo{background:var(--accsoft);border:2px solid var(--acc);border-radius:14px;padding:10px 12px;margin-bottom:12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:.88em;font-weight:700}
+.fld{display:block;margin-bottom:12px}
+.fld>span{display:block;font-size:.85em;color:var(--muted);font-weight:700;margin-bottom:4px}
+.fld input{width:100%;border:2px solid var(--line);background:var(--soft);border-radius:14px;padding:12px 14px;min-height:54px;outline:none}
+.fld input:focus{border-color:var(--acc)}
+.center{text-align:center}.muted{color:var(--muted);font-size:.85em}
+.bg{position:fixed;inset:0;background:rgba(20,12,45,.5);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);border-radius:22px 22px 0 0;width:100%;max-width:560px;max-height:92vh;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.sheet h2{font-size:1.2em;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.x{border:2px solid var(--line);background:var(--card);border-radius:12px;width:46px;height:46px;font-size:1.3em;flex:none}
+.it{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.it .m{flex:1;min-width:0}.it .m span{display:block;font-size:.82em;color:var(--muted)}
+.it b.p{color:var(--good)}
+.mini{border:0;background:none;color:var(--bad);font-weight:700;min-height:42px;padding:6px}
+textarea{width:100%;min-height:170px;border:2px solid var(--line);border-radius:14px;padding:12px;background:var(--soft);font:inherit;font-size:.9em}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 16px;border-radius:14px;z-index:60;font-weight:700;width:max-content;max-width:92vw}
+</style>
+</head>
+<body>
+<div class="app" id="main"></div>
+<div id="sheet"></div>
+<div id="toast"></div>
+<input type="file" id="file" accept="application/json,.json" hidden>
+<script>
+(function(){
+'use strict';
+var KEY='bdl-ozel-ders-v1';
+var AY=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+function $(s){return document.querySelector(s)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function uid(){return Math.random().toString(36).slice(2,11)}
+function ds(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function fmt(s){var a=s.split('-');return (+a[2])+' '+AY[a[1]-1]}
+function tl(n){return (+n).toLocaleString('tr-TR',{maximumFractionDigits:2})+' ₺'}
+function num(x){x=parseFloat(String(x).replace(',','.'));return isFinite(x)?x:null}
+function isDate(s){return typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)}
+function def(){return {ornek:false,ogr:[],har:[]}}
+function clean(o){var d=def();if(!o||typeof o!=='object')return d;d.ornek=!!o.ornek;var ids={};
+ (Array.isArray(o.ogr)?o.ogr:[]).forEach(function(x){if(x&&typeof x.id==='string'&&x.id&&!ids[x.id]){ids[x.id]=1;d.ogr.push({id:x.id,ad:String(x.ad||'Öğrenci').slice(0,40),ucret:Math.max(0,num(x.ucret)||0)})}});
+ (Array.isArray(o.har)?o.har:[]).forEach(function(x){if(x&&ids[x.s]&&isDate(x.d)&&num(x.tutar)>=0)d.har.push({id:String(x.id||uid()),s:x.s,t:x.t==='odeme'?'odeme':'ders',tutar:num(x.tutar),d:x.d})});
+ return d}
+var S,kalici=true;
+try{S=clean(JSON.parse(localStorage.getItem(KEY)))}catch(e){S=def()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));kalici=true}catch(e){kalici=false}render()}
+function ogr(id){return S.ogr.filter(function(x){return x.id===id})[0]}
+function borc(id){var b=0;S.har.forEach(function(h){if(h.s===id)b+=h.t==='ders'?h.tutar:-h.tutar});return Math.round(b*100)/100}
+function chip(b){return b>0?'<span class="chip bad">'+tl(b)+' borcu var</span>':b<0?'<span class="chip good">'+tl(-b)+' peşin</span>':'<span class="chip good">Borcu yok</span>'}
+function toast(t,geri){var e=$('#toast');e.innerHTML='<div class="toast">'+esc(t)+(geri?' <button class="btn sm" data-act="gerial" data-id="'+geri+'" style="margin-left:8px;color:#241f38">Geri al</button>':'')+'</div>';clearTimeout(toast.t);toast.t=setTimeout(function(){e.innerHTML=''},geri?5000:2800)}
+function F(l,n,t,v,x){return '<label class="fld"><span>'+l+'</span><input name="'+n+'" type="'+t+'" value="'+esc(v==null?'':v)+'" '+(x||'')+'></label>'}
+function open_(h){$('#sheet').innerHTML='<div class="bg" data-act="bg"><div class="sheet" role="dialog" aria-modal="true">'+h+'</div></div>'}
+function close_(){$('#sheet').innerHTML=''}
+function bas(t){return '<h2><span>'+t+'</span><button class="x" data-act="kapat" aria-label="Kapat">×</button></h2>'}
+
+function render(){var h='';
+ if(!kalici)h+='<div class="demo">Tarayıcı kayda izin vermiyor. Gizli sekmeden çıkıp tekrar açın.</div>';
+ if(!S.ogr.length){
+  h+='<div class="hero"><div class="l">Özel Ders Defteri</div><div class="n" style="font-size:1.7em">Kim sana ne kadar borçlu?</div><div class="d">Ders bitince bir dokun. Gerisini defter hesaplasın.</div></div>';
+  h+='<form class="card" data-form="ogr">'+F('İlk öğrencin kim?','ad','text','','maxlength="40" placeholder="örn. Elif" required')+F('Bir dersi kaç lira?','ucret','number','','inputmode="decimal" min="0" step="any" placeholder="örn. 600" required')+'<button class="btn pri block">Başla</button></form>';
+  h+='<div class="center"><button class="btn" data-act="ornek">Önce örnekle bak</button></div><p class="muted center">Üyelik yok. Yazdıkların yalnızca bu cihazda kalır.<br><button class="btn sm" data-act="yukle" style="margin-top:10px">Yedeğim var</button></p>';
+ }else{
+  if(S.ornek)h+='<div class="demo">Bunlar örnek öğrenciler.<button class="btn sm pri" data-act="kendi">Kendi defterimle başla</button></div>';
+  h+='<div class="top"><h1>Özel Ders Defteri</h1><button class="btn sm" data-act="ayar">Yedek</button></div>';
+  var al=0,ay=ds(new Date()).slice(0,7),kz=0,ds_=0;S.ogr.forEach(function(o){al+=Math.max(0,borc(o.id))});
+  S.har.forEach(function(x){if(x.d.slice(0,7)===ay){if(x.t==='odeme')kz+=x.tutar;else ds_++}});
+  h+='<div class="hero"><div class="l">Alacağın para</div><div class="n">'+tl(al)+'</div><div class="d">'+AY[new Date().getMonth()]+': '+ds_+' ders yaptın, '+tl(kz)+' eline geçti</div></div>';
+  S.ogr.slice().sort(function(a,b){return borc(b.id)-borc(a.id)}).forEach(function(o){
+   h+='<div class="card st"><button class="h" data-act="detay" data-id="'+o.id+'"><b>'+esc(o.ad)+'<small>dersi '+tl(o.ucret)+' · geçmiş ›</small></b>'+chip(borc(o.id))+'</button><div class="two"><button class="btn pri" data-act="ders" data-id="'+o.id+'">+ Ders yaptık</button><button class="btn ok" data-act="odedi" data-id="'+o.id+'">₺ Ödedi</button></div></div>'});
+  h+='<button class="btn block" data-act="yeni">+ Öğrenci ekle</button>';
+ }
+ $('#main').innerHTML=h}
+
+function detay(id){var o=ogr(id);if(!o)return close_();
+ var l=S.har.filter(function(x){return x.s===id}).sort(function(a,b){return a.d<b.d?1:-1});
+ var h=bas(esc(o.ad))+'<p style="margin-top:0">'+chip(borc(id))+'</p><button class="btn wa block" style="margin-top:0" data-act="dokum" data-id="'+id+'">Veliye döküm gönder</button><div class="two" style="margin-top:8px"><button class="btn" data-act="eski" data-id="'+id+'">Başka günün dersi</button><button class="btn" data-act="duz" data-id="'+id+'">Adı / ücreti değiştir</button></div>';
+ if(!l.length)h+='<p class="muted">Henüz ders ya da ödeme yok.</p>';
+ l.forEach(function(x){h+='<div class="it"><div class="m">'+(x.t==='ders'?'Ders':'Ödeme')+'<span>'+fmt(x.d)+'</span></div><b'+(x.t==='odeme'?' class="p"':'')+'>'+(x.t==='odeme'?'− ':'')+tl(x.tutar)+'</b><button class="mini" data-act="hsil" data-id="'+x.id+'">Sil</button></div>'});
+ open_(h)}
+function dokum(id){var o=ogr(id),l=S.har.filter(function(x){return x.s===id}).sort(function(a,b){return a.d<b.d?-1:1}),b=borc(id),t=['Merhaba, '+o.ad+' ile derslerimizin dökümü:',''];
+ l.slice(-15).forEach(function(x){t.push('• '+fmt(x.d)+'  '+(x.t==='ders'?'ders  '+tl(x.tutar):'ödeme alındı  '+tl(x.tutar)))});
+ t.push('',b>0?'Kalan: '+tl(b):b<0?'Peşin kalan: '+tl(-b):'Hesabımız kapalı, teşekkürler.');return t.join('\n')}
+function kopyala(t){function fb(){var a=$('#sheet textarea');if(!a)return false;a.select();try{return document.execCommand('copy')}catch(e){return false}}
+ if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t).then(function(){return true},fb);return Promise.resolve(fb())}
+function ornek(){var T=new Date();function g(n){return ds(new Date(T.getFullYear(),T.getMonth(),T.getDate()-n))}
+ var d=def();d.ornek=true;d.ogr=[{id:'a',ad:'Elif (8. sınıf matematik)',ucret:600},{id:'b',ad:'Kerem (İngilizce)',ucret:500},{id:'c',ad:'Zeynep (fizik)',ucret:750}];
+ [['a','ders',600,24],['a','ders',600,17],['a','odeme',1200,16],['a','ders',600,10],['a','ders',600,3],['b','ders',500,12],['b','odeme',2000,12],['b','ders',500,5],['c','ders',750,8],['c','odeme',750,8]].forEach(function(x){d.har.push({id:uid(),s:x[0],t:x[1],tutar:x[2],d:g(x[3])})});return d}
+function yedek(){var ad='ozel-ders-yedek-'+ds(new Date())+'.json',b=new Blob([JSON.stringify({app:'ozel-ders-defteri',ogr:S.ogr,har:S.har},null,1)],{type:'application/json'});
+ try{var fl=new File([b],ad,{type:'application/json'});if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[fl]})){navigator.share({files:[fl]}).catch(function(){});return}}catch(e){}
+ var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=ad;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},800);toast('Yedek hazır')}
+
+document.addEventListener('submit',function(e){e.preventDefault();var f=e.target,k=f.getAttribute('data-form'),el=f.elements,id=f.getAttribute('data-id');
+ if(k==='ogr'){var ad=el.ad.value.trim(),u=num(el.ucret.value);if(!ad)return toast('Öğrencinin adını yaz');if(!(u>=0)||u===null)return toast('Ders ücretini yaz');
+  if(id){var o=ogr(id);o.ad=ad;o.ucret=u}else S.ogr.push({id:uid(),ad:ad,ucret:u});close_();save();return}
+ var v=num(el.tutar.value),d=el.d.value;if(!(v>0))return toast('Tutarı yaz');if(!isDate(d))return toast('Tarihi seç');
+ S.har.push({id:uid(),s:id,t:k,tutar:v,d:d});close_();save();toast('Kaydedildi')});
+document.addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(!b)return;var a=b.getAttribute('data-act'),id=b.getAttribute('data-id'),o=id&&ogr(id);
+ if(a==='bg'){if(e.target===b)close_();return}
+ if(a==='kapat')return close_();
+ if(a==='ders'){var h={id:uid(),s:id,t:'ders',tutar:o.ucret,d:ds(new Date())};S.har.push(h);save();return toast(o.ad.split(' ')[0]+': ders yazıldı',h.id)}
+ if(a==='gerial'){S.har=S.har.filter(function(x){return x.id!==id});save();return toast('Geri alındı')}
+ if(a==='odedi')return open_(bas(esc(o.ad)+' ödedi')+'<form data-form="odeme" data-id="'+id+'" novalidate>'+F('Kaç lira?','tutar','number',borc(id)>0?borc(id):o.ucret,'inputmode="decimal" min="0" step="any"')+F('Ne zaman?','d','date',ds(new Date()))+'<button class="btn pri block">Kaydet</button></form>');
+ if(a==='eski')return open_(bas(esc(o.ad)+': ders ekle')+'<form data-form="ders" data-id="'+id+'" novalidate>'+F('Kaç lira?','tutar','number',o.ucret,'inputmode="decimal" min="0" step="any"')+F('Hangi gün?','d','date',ds(new Date()))+'<button class="btn pri block">Kaydet</button></form>');
+ if(a==='yeni')return open_(bas('Yeni öğrenci')+'<form data-form="ogr" novalidate>'+F('Adı','ad','text','','maxlength="40"')+F('Bir dersi kaç lira?','ucret','number','','inputmode="decimal" min="0" step="any"')+'<button class="btn pri block">Kaydet</button></form>');
+ if(a==='duz')return open_(bas('Öğrenci')+'<form data-form="ogr" data-id="'+id+'" novalidate>'+F('Adı','ad','text',o.ad,'maxlength="40"')+F('Bir dersi kaç lira?','ucret','number',o.ucret,'inputmode="decimal" min="0" step="any"')+'<button class="btn pri block">Kaydet</button></form><button class="btn danger block" data-act="osil" data-id="'+id+'">Öğrenciyi sil</button>');
+ if(a==='osil'){if(confirm(o.ad+' ve bütün ders geçmişi silinsin mi?')){S.ogr=S.ogr.filter(function(x){return x.id!==id});S.har=S.har.filter(function(x){return x.s!==id});close_();save()}return}
+ if(a==='detay')return detay(id);
+ if(a==='hsil'){if(confirm('Bu satır silinsin mi?')){var s=S.har.filter(function(x){return x.id===id})[0].s;S.har=S.har.filter(function(x){return x.id!==id});save();detay(s)}return}
+ if(a==='dokum'){var t=dokum(id);return open_(bas('Mesaj hazır')+'<textarea>'+esc(t)+'</textarea><div class="two" style="margin-top:10px"><button class="btn" data-act="kopya">Kopyala</button><button class="btn wa" data-act="wa">WhatsApp\'ta aç</button></div><p class="muted">Göndermeden önce metni değiştirebilirsin.</p>')}
+ if(a==='kopya'){kopyala($('#sheet textarea').value).then(function(ok){toast(ok?'Kopyalandı':'Metni seçip kopyala')});return}
+ if(a==='wa'){window.open('https://wa.me/?text='+encodeURIComponent($('#sheet textarea').value),'_blank','noopener');return}
+ if(a==='ornek'){S=ornek();return save()}
+ if(a==='kendi'){S=def();return save()}
+ if(a==='ayar')return open_(bas('Yedek')+'<p class="muted" style="margin-top:0">Defterin yalnızca bu cihazda duruyor. Telefon bozulursa gider; ara sıra yedek al.</p><div class="two"><button class="btn pri" data-act="yedek">Yedek al</button><button class="btn" data-act="yukle">Yedeği yükle</button></div>');
+ if(a==='yedek')return yedek();
+ if(a==='yukle'){$('#file').value='';$('#file').click()}});
+$('#file').addEventListener('change',function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);if(o.app!=='ozel-ders-defteri')throw 0;if(S.ogr.length&&!S.ornek&&!confirm('Şu anki defterin yerine bu yedek gelsin mi?'))return;S=clean(o);S.ornek=false;close_();save();toast('Yedek yüklendi')}catch(e){toast('Bu dosya bir Özel Ders Defteri yedeği değil')}};r.readAsText(f)});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')close_()});
+render();
+if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(function(){});
+})();
+</script>
+</body>
+</html>
