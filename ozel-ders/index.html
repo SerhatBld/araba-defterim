@@ -52,6 +52,8 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}
 .mini{border:0;background:none;color:var(--bad);font-weight:700;min-height:42px;padding:6px}
 textarea{width:100%;min-height:170px;border:2px solid var(--line);border-radius:14px;padding:12px;background:var(--soft);font:inherit;font-size:.9em}
 .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 16px;border-radius:14px;z-index:60;font-weight:700;width:max-content;max-width:92vw}
+body.big{font-size:21px}
+.mini.n{color:var(--muted)}
 /* 1.1: cam tema */
 :root{color-scheme:dark;--bg:#0a0718;--card:rgba(20,13,44,.75);--soft:rgba(255,255,255,.09);--ink:#f5f2ff;--muted:#c7bee6;--acc:#9b7bff;--accsoft:rgba(48,28,110,.84);--line:rgba(255,255,255,.17);--good:#6fe0a4;--goodsoft:rgba(98,217,154,.18);--bad:#ff9a78;--badsoft:rgba(255,140,105,.18);--blur:blur(16px) saturate(140%)}
 html{background:#0a0718}
@@ -93,7 +95,11 @@ function clean(o){var d=def();if(!o||typeof o!=='object')return d;d.ornek=!!o.or
  (Array.isArray(o.har)?o.har:[]).forEach(function(x){if(x&&ids[x.s]&&isDate(x.d)&&num(x.tutar)>=0)d.har.push({id:String(x.id||uid()),s:x.s,t:x.t==='odeme'?'odeme':'ders',tutar:num(x.tutar),d:x.d})});
  return d}
 var S,kalici=true;
-try{S=clean(JSON.parse(localStorage.getItem(KEY)))}catch(e){S=def()}
+var ham=null;try{ham=localStorage.getItem(KEY);S=clean(JSON.parse(ham))}catch(e){S=def();if(ham)try{localStorage.setItem(KEY+'-bozuk',ham)}catch(x){}}
+function ek(k,v){try{if(v===undefined)return localStorage.getItem(KEY+k)||'';localStorage.setItem(KEY+k,v)}catch(e){}return ''}
+function yazi(){document.body.className=ek('-yazi')==='1'?'big':''}
+var SNAP=null;
+function silindi(t,snap){SNAP=snap;var e=$('#toast');e.innerHTML='<div class="toast">'+esc(t)+' <button class="btn sm" data-act="snapgeri" style="margin-left:8px;color:#241f38">Geri al</button></div>';clearTimeout(toast.t);toast.t=setTimeout(function(){e.innerHTML='';SNAP=null},7000)}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));kalici=true}catch(e){kalici=false}render()}
 function ogr(id){return S.ogr.filter(function(x){return x.id===id})[0]}
 function borc(id){var b=0;S.har.forEach(function(h){if(h.s===id)b+=h.t==='ders'?h.tutar:-h.tutar});return Math.round(b*100)/100}
@@ -104,6 +110,7 @@ function open_(h){$('#sheet').innerHTML='<div class="bg" data-act="bg"><div clas
 function close_(){$('#sheet').innerHTML=''}
 function bas(t){return '<h2><span>'+t+'</span><button class="x" data-act="kapat" aria-label="Kapat">×</button></h2>'}
 
+function yedekNot(){if(S.ornek||S.har.length<5)return '';var y=ek('-yedek'),g=isDate(y)?Math.floor((Date.now()-new Date(y).getTime())/864e5):null;if(g!==null&&g<=30)return '';return '<div class="demo">'+(g===null?'Henüz hiç yedek almadın.':'Son yedeğin '+g+' gün önce.')+' Telefon bozulursa defter gider.<button class="btn sm" data-act="yedek">Yedek al</button></div>'}
 function render(){var h='';
  if(!kalici)h+='<div class="demo">Tarayıcı kayda izin vermiyor. Gizli sekmeden çıkıp tekrar açın.</div>';
  if(!S.ogr.length){
@@ -112,7 +119,7 @@ function render(){var h='';
   h+='<div class="center"><button class="btn" data-act="ornek">Önce örnekle bak</button></div><p class="muted center">Üyelik yok. Yazdıkların yalnızca bu cihazda kalır.<br><button class="btn sm" data-act="yukle" style="margin-top:10px">Yedeğim var</button></p>';
  }else{
   if(S.ornek)h+='<div class="demo">Bunlar örnek öğrenciler.<button class="btn sm pri" data-act="kendi">Kendi defterimle başla</button></div>';
-  h+='<div class="top"><h1>Özel Ders Defteri</h1><button class="btn sm" data-act="ayar">Yedek</button></div>';
+  h+='<div class="top"><h1>Özel Ders Defteri</h1><button class="btn sm" data-act="ayar">Ayarlar</button></div>'+yedekNot();
   var al=0,ay=ds(new Date()).slice(0,7),kz=0,ds_=0;S.ogr.forEach(function(o){al+=Math.max(0,borc(o.id))});
   S.har.forEach(function(x){if(x.d.slice(0,7)===ay){if(x.t==='odeme')kz+=x.tutar;else ds_++}});
   h+='<div class="hero"><div class="l">Alacağın para</div><div class="n">'+tl(al)+'</div><div class="d">'+AY[new Date().getMonth()]+': '+ds_+' ders yaptın, '+tl(kz)+' eline geçti</div></div>';
@@ -126,7 +133,7 @@ function detay(id){var o=ogr(id);if(!o)return close_();
  var l=S.har.filter(function(x){return x.s===id}).sort(function(a,b){return a.d<b.d?1:-1});
  var h=bas(esc(o.ad))+'<p style="margin-top:0">'+chip(borc(id))+'</p><button class="btn wa block" style="margin-top:0" data-act="dokum" data-id="'+id+'">Veliye döküm gönder</button><div class="two" style="margin-top:8px"><button class="btn" data-act="eski" data-id="'+id+'">Başka günün dersi</button><button class="btn" data-act="duz" data-id="'+id+'">Adı / ücreti değiştir</button></div>';
  if(!l.length)h+='<p class="muted">Henüz ders ya da ödeme yok.</p>';
- l.forEach(function(x){h+='<div class="it"><div class="m">'+(x.t==='ders'?'Ders':'Ödeme')+'<span>'+fmt(x.d)+'</span></div><b'+(x.t==='odeme'?' class="p"':'')+'>'+(x.t==='odeme'?'− ':'')+tl(x.tutar)+'</b><button class="mini" data-act="hsil" data-id="'+x.id+'">Sil</button></div>'});
+ l.forEach(function(x){h+='<div class="it"><div class="m">'+(x.t==='ders'?'Ders':'Ödeme')+'<span>'+fmt(x.d)+'</span></div><b'+(x.t==='odeme'?' class="p"':'')+'>'+(x.t==='odeme'?'− ':'')+tl(x.tutar)+'</b><button class="mini n" data-act="hduz" data-id="'+x.id+'">Düzelt</button><button class="mini" data-act="hsil" data-id="'+x.id+'">Sil</button></div>'});
  open_(h)}
 function dokum(id){var o=ogr(id),l=S.har.filter(function(x){return x.s===id}).sort(function(a,b){return a.d<b.d?-1:1}),b=borc(id),t=['Merhaba, '+o.ad+' ile derslerimizin dökümü:',''];
  l.slice(-15).forEach(function(x){t.push('• '+fmt(x.d)+'  '+(x.t==='ders'?'ders  '+tl(x.tutar):'ödeme alındı  '+tl(x.tutar)))});
@@ -137,37 +144,43 @@ function ornek(){var T=new Date();function g(n){return ds(new Date(T.getFullYear
  var d=def();d.ornek=true;d.ogr=[{id:'a',ad:'Elif (8. sınıf matematik)',ucret:600},{id:'b',ad:'Kerem (İngilizce)',ucret:500},{id:'c',ad:'Zeynep (fizik)',ucret:750}];
  [['a','ders',600,24],['a','ders',600,17],['a','odeme',1200,16],['a','ders',600,10],['a','ders',600,3],['b','ders',500,12],['b','odeme',2000,12],['b','ders',500,5],['c','ders',750,8],['c','odeme',750,8]].forEach(function(x){d.har.push({id:uid(),s:x[0],t:x[1],tutar:x[2],d:g(x[3])})});return d}
 function yedek(){var ad='ozel-ders-yedek-'+ds(new Date())+'.json',b=new Blob([JSON.stringify({app:'ozel-ders-defteri',ogr:S.ogr,har:S.har},null,1)],{type:'application/json'});
- try{var fl=new File([b],ad,{type:'application/json'});if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[fl]})){navigator.share({files:[fl]}).catch(function(){});return}}catch(e){}
- var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=ad;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},800);toast('Yedek hazır')}
+ try{var fl=new File([b],ad,{type:'application/json'});if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[fl]})){navigator.share({files:[fl]}).then(function(){ek('-yedek',ds(new Date()));render()},function(){});return}}catch(e){}
+ var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=ad;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},800);ek('-yedek',ds(new Date()));render();toast('Yedek hazır')}
 
 document.addEventListener('submit',function(e){e.preventDefault();var f=e.target,k=f.getAttribute('data-form'),el=f.elements,id=f.getAttribute('data-id');
  if(k==='ogr'){var ad=el.ad.value.trim(),u=num(el.ucret.value);if(!ad)return toast('Öğrencinin adını yaz');if(!(u>=0)||u===null)return toast('Ders ücretini yaz');
   if(id){var o=ogr(id);o.ad=ad;o.ucret=u}else S.ogr.push({id:uid(),ad:ad,ucret:u});close_();save();return}
  var v=num(el.tutar.value),d=el.d.value;if(!(v>0))return toast('Tutarı yaz');if(!isDate(d))return toast('Tarihi seç');
+ if(k==='hduz'){var hx=S.har.filter(function(x){return x.id===id})[0];if(!hx)return close_();hx.tutar=v;hx.d=d;save();detay(hx.s);return toast('Düzeltildi')}
  S.har.push({id:uid(),s:id,t:k,tutar:v,d:d});close_();save();toast('Kaydedildi')});
 document.addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(!b)return;var a=b.getAttribute('data-act'),id=b.getAttribute('data-id'),o=id&&ogr(id);
  if(a==='bg'){if(e.target===b)close_();return}
  if(a==='kapat')return close_();
+ if(a==='snapgeri'){if(SNAP){S=clean(JSON.parse(SNAP));SNAP=null;close_();save();toast('Geri alındı')}return}
+ if(a==='yazi'){ek('-yazi',b.getAttribute('data-n'));yazi();return close_()}
+ if(a==='hduz'){var hd=S.har.filter(function(x){return x.id===id})[0];if(hd)open_(bas(hd.t==='ders'?'Dersi düzelt':'Ödemeyi düzelt')+'<form data-form="hduz" data-id="'+id+'" novalidate>'+F('Kaç lira?','tutar','number',hd.tutar,'inputmode="decimal" min="0" step="any"')+F('Hangi gün?','d','date',hd.d)+'<button class="btn pri block">Kaydet</button></form>');return}
  if(a==='ders'){var h={id:uid(),s:id,t:'ders',tutar:o.ucret,d:ds(new Date())};S.har.push(h);save();return toast(o.ad.split(' ')[0]+': ders yazıldı',h.id)}
  if(a==='gerial'){S.har=S.har.filter(function(x){return x.id!==id});save();return toast('Geri alındı')}
  if(a==='odedi')return open_(bas(esc(o.ad)+' ödedi')+'<form data-form="odeme" data-id="'+id+'" novalidate>'+F('Kaç lira?','tutar','number',borc(id)>0?borc(id):o.ucret,'inputmode="decimal" min="0" step="any"')+F('Ne zaman?','d','date',ds(new Date()))+'<button class="btn pri block">Kaydet</button></form>');
  if(a==='eski')return open_(bas(esc(o.ad)+': ders ekle')+'<form data-form="ders" data-id="'+id+'" novalidate>'+F('Kaç lira?','tutar','number',o.ucret,'inputmode="decimal" min="0" step="any"')+F('Hangi gün?','d','date',ds(new Date()))+'<button class="btn pri block">Kaydet</button></form>');
  if(a==='yeni')return open_(bas('Yeni öğrenci')+'<form data-form="ogr" novalidate>'+F('Adı','ad','text','','maxlength="40"')+F('Bir dersi kaç lira?','ucret','number','','inputmode="decimal" min="0" step="any"')+'<button class="btn pri block">Kaydet</button></form>');
  if(a==='duz')return open_(bas('Öğrenci')+'<form data-form="ogr" data-id="'+id+'" novalidate>'+F('Adı','ad','text',o.ad,'maxlength="40"')+F('Bir dersi kaç lira?','ucret','number',o.ucret,'inputmode="decimal" min="0" step="any"')+'<button class="btn pri block">Kaydet</button></form><button class="btn danger block" data-act="osil" data-id="'+id+'">Öğrenciyi sil</button>');
- if(a==='osil'){if(confirm(o.ad+' ve bütün ders geçmişi silinsin mi?')){S.ogr=S.ogr.filter(function(x){return x.id!==id});S.har=S.har.filter(function(x){return x.s!==id});close_();save()}return}
+ if(a==='osil'){if(confirm(o.ad+' ve bütün ders geçmişi silinsin mi?')){var sn=JSON.stringify(S);S.ogr=S.ogr.filter(function(x){return x.id!==id});S.har=S.har.filter(function(x){return x.s!==id});close_();save();silindi('Öğrenci silindi',sn)}return}
  if(a==='detay')return detay(id);
- if(a==='hsil'){if(confirm('Bu satır silinsin mi?')){var s=S.har.filter(function(x){return x.id===id})[0].s;S.har=S.har.filter(function(x){return x.id!==id});save();detay(s)}return}
+ if(a==='hsil'){var sn2=JSON.stringify(S),s=S.har.filter(function(x){return x.id===id})[0].s;S.har=S.har.filter(function(x){return x.id!==id});save();detay(s);silindi('Satır silindi',sn2);return}
  if(a==='dokum'){var t=dokum(id);return open_(bas('Mesaj hazır')+'<textarea>'+esc(t)+'</textarea><div class="two" style="margin-top:10px"><button class="btn" data-act="kopya">Kopyala</button><button class="btn wa" data-act="wa">WhatsApp\'ta aç</button></div><p class="muted">Göndermeden önce metni değiştirebilirsin.</p>')}
  if(a==='kopya'){kopyala($('#sheet textarea').value).then(function(ok){toast(ok?'Kopyalandı':'Metni seçip kopyala')});return}
  if(a==='wa'){window.open('https://wa.me/?text='+encodeURIComponent($('#sheet textarea').value),'_blank','noopener');return}
  if(a==='ornek'){S=ornek();return save()}
  if(a==='kendi'){S=def();return save()}
- if(a==='ayar')return open_(bas('Yedek')+'<p class="muted" style="margin-top:0">Defterin yalnızca bu cihazda duruyor. Telefon bozulursa gider; ara sıra yedek al.</p><div class="two"><button class="btn pri" data-act="yedek">Yedek al</button><button class="btn" data-act="yukle">Yedeği yükle</button></div>');
+ if(a==='ayar')return open_(bas('Ayarlar')+'<p style="margin:0 0 6px"><b>Yazı boyutu</b></p><div class="two" style="margin-bottom:16px"><button class="btn'+(ek('-yazi')==='1'?'':' pri')+'" data-act="yazi" data-n="0">Normal</button><button class="btn'+(ek('-yazi')==='1'?' pri':'')+'" data-act="yazi" data-n="1">Daha büyük</button></div><p class="muted">Defterin yalnızca bu cihazda duruyor. Telefon bozulursa gider; ara sıra yedek al.</p><div class="two"><button class="btn pri" data-act="yedek">Yedek al</button><button class="btn" data-act="yukle">Yedeği yükle</button></div>');
  if(a==='yedek')return yedek();
  if(a==='yukle'){$('#file').value='';$('#file').click()}});
-$('#file').addEventListener('change',function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);if(o.app!=='ozel-ders-defteri')throw 0;if(S.ogr.length&&!S.ornek&&!confirm('Şu anki defterin yerine bu yedek gelsin mi?'))return;S=clean(o);S.ornek=false;close_();save();toast('Yedek yüklendi')}catch(e){toast('Bu dosya bir Özel Ders Defteri yedeği değil')}};r.readAsText(f)});
+$('#file').addEventListener('change',function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);if(o.app!=='ozel-ders-defteri')throw 0;if(S.ogr.length&&!S.ornek&&!confirm('Şu anki defterin yerine bu yedek gelsin mi?'))return;var sn=S.ogr.length&&!S.ornek?JSON.stringify(S):null;S=clean(o);S.ornek=false;close_();save();if(sn)silindi('Yedek yüklendi',sn);else toast('Yedek yüklendi')}catch(e){toast('Bu dosya bir Özel Ders Defteri yedeği değil')}};r.readAsText(f)});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')close_()});
-render();
+yazi();render();
+var gunSon=ds(new Date());function gunBak(){var t=ds(new Date());if(t!==gunSon){gunSon=t;if(!$('#sheet').firstChild)render()}}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)gunBak()});window.addEventListener('focus',gunBak);setInterval(gunBak,60000);
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(function(){});
 })();
 </script>
