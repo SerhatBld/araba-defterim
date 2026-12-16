@@ -171,6 +171,11 @@ h1.pt,p.sub{text-shadow:0 1px 6px rgba(0,0,0,.7)}
 .yol .fld{display:flex;flex-direction:column;justify-content:flex-end}
 .sonuc{background:var(--accsoft);border-radius:14px;padding:12px;text-align:center}
 .sonuc b{display:block;font-size:1.7em}
+.takip{border:2px solid var(--acc);text-align:center}
+.takip .n{font-size:3em;font-weight:800;line-height:1.1}
+.takip .d{color:var(--muted);font-size:.88em;margin:4px 0 12px;font-weight:700}
+.takip .row{justify-content:center}
+.takip p{font-size:.78em;color:var(--muted);margin:12px 0 0}
 </style>
 </head>
 <body>
@@ -220,7 +225,7 @@ return '<svg class="i" viewBox="0 0 24 24">'+P[n]+'</svg>'}
 
 /* ---------- veri ---------- */
 function defBakim(c){return DEF_BAKIM.map(function(b){return {id:uid(),c:c,ad:b[0],aralik:b[1],sonKm:null}})}
-function def(){var id=uid();return {v:2,buyuk:false,ornek:false,vid:id,welcomed:false,yedek:'',mtv:{},rapor:{tutar:true,plaka:false,yakit:false},arabalar:[{id:id,ad:'Arabam',plaka:'',km:null,model:'',yil:''}],gider:[],tarih:[],bakim:defBakim(id)}}
+function def(){var id=uid();return {v:2,buyuk:false,ornek:false,vid:id,welcomed:false,yedek:'',mtv:{},rapor:{tutar:true,plaka:false,yakit:false},arabalar:[{id:id,ad:'Arabam',plaka:'',km:null,model:'',yil:''}],gider:[],yol:[],tarih:[],bakim:defBakim(id)}}
 function clean(o){var d=def();if(!o||typeof o!=='object')return d;
  d.buyuk=!!o.buyuk;d.welcomed=!!o.welcomed;d.ornek=!!o.ornek;d.yedek=isDate(o.yedek)?o.yedek:'';
  if(o.mtv&&typeof o.mtv==='object')Object.keys(o.mtv).forEach(function(k){if(o.mtv[k])d.mtv[k]=1});
@@ -230,6 +235,7 @@ function clean(o){var d=def();if(!o||typeof o!=='object')return d;
  d.vid=(typeof o.vid==='string'&&ids[o.vid])?o.vid:d.arabalar[0].id;
  function arr(k,f){if(!Array.isArray(o[k]))return null;var out=[];o[k].forEach(function(x){if(!x||typeof x!=='object'||!ids[x.c])return;var y=f(x);if(y){y.id=typeof x.id==='string'&&x.id?x.id:uid();y.c=x.c;out.push(y)}});return out}
  d.gider=arr('gider',function(x){if(!isDate(x.d))return null;var t=x.t==='yakit'||x.t==='bakim'?x.t:'diger';return {d:x.d,t:t,tutar:num0(x.tutar),lt:numN(x.lt),km:numN(x.km),tam:!!x.tam,not:String(x.not||'').slice(0,60),yer:String(x.yer||'').slice(0,60)}})||[];
+ d.yol=arr('yol',function(x){if(!isDate(x.d)||!(num0(x.km)>0))return null;return {d:x.d,km:num0(x.km),maliyet:numN(x.maliyet),not:String(x.not||'').slice(0,60),eklenen:num0(x.eklenen)}})||[];
  d.tarih=arr('tarih',function(x){if(typeof x.ad!=='string'||!x.ad||!isDate(x.tarih))return null;return {ad:x.ad.slice(0,50),tarih:x.tarih}})||[];
  var b=arr('bakim',function(x){if(typeof x.ad!=='string'||!x.ad)return null;var al=numN(x.aralik);var am=numN(x.ay);return {ad:x.ad.slice(0,60),aralik:al>0?al:10000,sonKm:numN(x.sonKm),ay:am>0?Math.min(240,Math.round(am)):null,sonTarih:isDate(x.sonTarih)?x.sonTarih:null}});
  if(b){var have={};b.forEach(function(x){have[x.c]=1});d.arabalar.forEach(function(c){if(!have[c.id])b=b.concat(defBakim(c.id))});d.bakim=b}
@@ -237,7 +243,7 @@ function clean(o){var d=def();if(!o||typeof o!=='object')return d;
  return d}
 var mem=null,storageOK=true;
 function load(){var raw=null;try{raw=localStorage.getItem(KEY)||localStorage.getItem(KEY1)}catch(e){storageOK=false}
- if(raw){try{return clean(JSON.parse(raw))}catch(e){}}return def()}
+ if(raw){try{return clean(JSON.parse(raw))}catch(e){try{localStorage.setItem(KEY+'-bozuk',raw)}catch(x){}}}return def()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));storageOK=true}catch(e){storageOK=false;mem=JSON.stringify(S)}warnBar()}
 function iosIpucu(){var ios=/iPhone|iPad|iPod/.test(navigator.userAgent),app=navigator.standalone===true;return ios&&!app&&/^https?:/.test(location.protocol)?'<div class="wbar"><b>Önce ana ekrana ekleyin:</b> Safari\'de Paylaş, sonra "Ana Ekrana Ekle". Sonra hep o simgeden açın, yoksa kayıtlarınız kaybolabilir.</div>':''}
 function warnBar(){$('#warn').innerHTML=storageOK?iosIpucu():'<div class="wbar">Tarayıcınız kayıt yapmaya izin vermiyor, bu yüzden sayfayı kapatınca bilgiler kaybolur. Gizli sekme yerine normal sekmede açın veya Ayarlar\'dan yedek alın.</div>'}
@@ -251,6 +257,8 @@ function mine(k){return S[k].filter(function(x){return x.c===S.vid})}
 function kmNow(){var m=car().km||0;mine('gider').forEach(function(g){if(g.km!=null&&g.km>m)m=g.km});return m}
 function costIn(prefix,t){var s=0;mine('gider').forEach(function(g){if(g.d.indexOf(prefix)===0&&(!t||g.t===t))s+=g.tutar});return s}
 function toast(t){var e=$('#toast');e.innerHTML='<div class="toast">'+esc(t)+'</div>';clearTimeout(toast.t);toast.t=setTimeout(function(){e.innerHTML=''},3000)}
+var SNAP=null;
+function silindi(t,snap){SNAP=snap;var e=$('#toast');e.innerHTML='<div class="toast">'+esc(t)+' <button class="btn sm" data-act="gerial" style="margin-left:8px;color:inherit">Geri al</button></div>';clearTimeout(toast.t);toast.t=setTimeout(function(){e.innerHTML='';SNAP=null},7000)}
 function kalan(n){return n<0?(-n)+' gün geçti':n===0?'Bugün!':n===1?'Yarın':n+' gün kaldı'}
 function tInfo(x){var n=gun(today,x.tarih);return {n:n,st:n<0?'bad':n<=30?'warn':'good'}}
 function fuelRows(){var rows=mine('gider').filter(function(g){return g.t==='yakit'&&g.lt>0&&g.km!=null}).map(function(g){return {id:g.id,d:g.d,km:g.km,lt:g.lt,tutar:g.tutar,tam:g.tam,cons:null}}).sort(function(a,b){return a.km-b.km}),last=null,acc=0,tv=0,td=0;
@@ -292,6 +300,7 @@ function vAna(){var c=car(),h='';
  var mk=today.slice(0,7),pm=ds(addMonths(pd(today),-1)).slice(0,7),tot=costIn(mk),pt=costIn(pm);
  h+='<div class="card big-card"><div class="l">Bu ay araba bana ne kadara patladı?</div><div class="n">'+tl(tot)+'</div><div class="rows"><span>Yakıt '+tl(costIn(mk,'yakit'))+'</span><span>Bakım '+tl(costIn(mk,'bakim'))+'</span><span>Diğer '+tl(costIn(mk,'diger'))+'</span></div><div class="d">'+(pt>0?(tot>pt?'Geçen aydan '+tl(tot-pt)+' fazla':tot<pt?'Geçen aydan '+tl(pt-tot)+' az':'Geçen ayla aynı'):'Geçen ay kayıt yok')+' · '+AYLAR[pd(today).getMonth()]+'</div></div>';
  h+='<div class="adds"><button class="y" data-act="ekle" data-t="yakit">'+ic('yakit')+'Yakıt</button><button class="b" data-act="ekle" data-t="bakim">'+ic('bakim')+'Bakım / tamir</button><button class="o" data-act="ekle" data-t="diger">'+ic('fis')+'Diğer gider</button></div>';
+ h+=takipKart();
  var nb=raporKay().length;
  h+='<button class="vitrin" data-act="nav" data-v="rapor">'+ic('rapor')+'<span style="color:inherit"><b>Arabanı satarken göster</b><span>'+(nb?nb+' bakım kaydın hazır. Tek dokunuşla PDF yap, ilana koy.':'Yaptırdığın bakımları yaz, alıcıya gösterecek rapor kendiliğinden hazırlansın.')+'</span></span></button>';
  var at=dikkat();
@@ -393,6 +402,7 @@ function vYakit(){var F=fuelRows(),rows=F.rows.slice().reverse(),h='<h1 class="p
  h+='<div class="kpis"><div class="kpi"><div class="l">1 km bana kaça geliyor? (yakıt)</div><div class="v">'+(KM?tl(KM.yakit,2):'–')+'</div></div><div class="kpi"><div class="l">Bakım ve diğerleri dahil</div><div class="v">'+(KM?tl(KM.hepsi,2):'–')+'</div></div></div>';
  var sonFiyat='';mine('gider').filter(function(g){return g.t==='yakit'&&g.lt>0&&g.tutar>0}).sort(function(a,b){return a.d<b.d?-1:1}).forEach(function(g){sonFiyat=Math.round(g.tutar/g.lt*100)/100});
  h+='<div class="card"><h3>Bu yol bana kaça patlar?</h3><form id="yol" data-form="yol" novalidate><div class="yol">'+F_('Kaç km?','km','')+F_('Köprü / otoyol (₺)','kopru','')+F_('100 km\'de kaç litre?','tuk',F.avg!=null?Math.round(F.avg*10)/10:'')+F_('Litresi kaç ₺?','fiyat',sonFiyat)+F_('Kaç kişiyiz?','kisi',1)+'<label class="fld chk" style="align-self:end;min-height:54px"><input type="checkbox" name="donus"><span>Gidiş dönüş</span></label></div><div class="sonuc" id="yolsonuc"><span style="color:var(--muted)">Kaç km gideceğinizi yazın, gerisini hesaplayalım.</span></div></form></div>';
+ h+=yolListe();
  var cs=rows.slice().reverse().filter(function(r){return r.cons!=null}).slice(-10);
  h+='<div class="card"><h3>Her depoda kaç litre yaktı? <span style="font-weight:600;color:var(--muted);font-size:.8em">L/100 km</span></h3>';
  if(cs.length<2)h+='<div class="empty">Grafik için iki kez "depoyu doldurdum" diyerek yakıt ekleyin ve litre ile km\'yi yazın.</div>';
@@ -451,6 +461,77 @@ function sample(){var d=def(),T=new Date(),a=d.arabalar[0];a.ad='Annemin arabas�
  d.tarih.push({id:uid(),c:a.id,ad:'Muayene',tarih:ds(addDays(T,19))},{id:uid(),c:a.id,ad:'Trafik sigortası',tarih:ds(addDays(T,140))},{id:uid(),c:b,ad:'Kasko',tarih:ds(addDays(T,8))},{id:uid(),c:b,ad:'Lastik değişimi',tarih:ds(addDays(T,45))},{id:uid(),c:c,ad:'Bakım',tarih:ds(addDays(T,-3))});
  d.welcomed=true;d.ornek=true;d.buyuk=S.buyuk;return d}
 
+/* ---------- yolculuk: GPS ile km ---------- */
+var YKEY='bdl-araba-defterim-v2-yol',T=null,izle=null,kilit=null,sonYaz=0;
+try{var t0=JSON.parse(localStorage.getItem(YKEY));if(t0&&t0.t0>0&&isFinite(t0.m)&&carById(t0.c)){T=t0;T.kopuk=true}}catch(e){}
+function tSakla(){sonYaz=Date.now();try{if(T)localStorage.setItem(YKEY,JSON.stringify(T));else localStorage.removeItem(YKEY)}catch(e){}}
+function uzak(a,b){var R=6371000,r=Math.PI/180,x=Math.sin((b.la-a.la)*r/2),y=Math.sin((b.lo-a.lo)*r/2);return 2*R*Math.asin(Math.min(1,Math.sqrt(x*x+Math.cos(a.la*r)*Math.cos(b.la*r)*y*y)))}
+function nokta(pos){if(!T)return;var c=pos.coords,p={la:c.latitude,lo:c.longitude,t:pos.timestamp||Date.now()};
+ T.hata='';
+ if(!(c.accuracy<=40)){T.zayif=true;takipYaz();return}
+ T.zayif=false;
+ var ara=T.gor?p.t-T.gor:0;T.gor=p.t;
+ if(!T.son){T.son=p;T.kopuk=false;takipYaz();return}
+ var dt=(p.t-T.son.t)/1000,d=uzak(T.son,p);if(dt<=0)return;
+ // ekran kapandı / başka uygulamaya geçildi: aradaki yol ölçülmedi, toplama katma
+ if((T.kopuk||ara>30000)&&d>300){T.kopukM+=d;T.son=p;T.kopuk=false;T.aday=null;tSakla();takipYaz();return}
+ T.kopuk=false;
+ if(d/dt>55){ // imkânsız sıçrama; üç nokta üst üste yeni yeri doğrularsa oradan devam et
+  if(T.aday&&p.t>T.aday.t&&uzak(T.aday,p)/((p.t-T.aday.t)/1000)<55){T.adayN++;if(T.adayN>=3){T.son=p;T.aday=null}}else T.adayN=1;
+  if(T.aday!==null||T.son!==p)T.aday=p;
+  return}
+ T.aday=null;
+ if(d<Math.max(12,c.accuracy)){if(d<5)T.son.t=p.t;return} // dururken GPS titremesi
+ T.m+=d;T.son=p;
+ if(Date.now()-sonYaz>4000)tSakla();
+ takipYaz()}
+function nokHata(e){if(!T)return;if(e&&e.code===1){yolBirak();render();openSheet('<h2>Konum izni kapalı <button class="x" data-act="kapat" aria-label="Kapat">×</button></h2><p>Yolculuğu ölçmek için bu siteye konum izni vermeniz gerekiyor. Telefonun ayarlarından tarayıcıya (ya da bu uygulamaya) konum iznini açıp tekrar deneyin.</p>');return}
+ T.hata='GPS şu an bulunamıyor';takipYaz()}
+function kilitAl(){if(!T||kilit||!navigator.wakeLock||document.hidden)return;navigator.wakeLock.request('screen').then(function(k){if(!T){k.release();return}kilit=k;k.addEventListener('release',function(){kilit=null;takipYaz()});takipYaz()},function(){})}
+function izleBasla(){if(izle!==null)navigator.geolocation.clearWatch(izle);izle=navigator.geolocation.watchPosition(nokta,nokHata,{enableHighAccuracy:true,maximumAge:0,timeout:20000});kilitAl()}
+function yolBirak(){if(izle!==null){navigator.geolocation.clearWatch(izle);izle=null}if(kilit){var k=kilit;kilit=null;k.release()}T=null;tSakla()}
+function yolBaslat(){if(!navigator.geolocation||!window.isSecureContext)return toast('Bu tarayıcıda konum kullanılamıyor');
+ T={c:S.vid,t0:Date.now(),m:0,kopukM:0,son:null,gor:0,kopuk:false,aday:null,adayN:0};tSakla();render();izleBasla()}
+function sureYaz(ms){var d=Math.floor(ms/6e4);return d<60?d+' dk':Math.floor(d/60)+' sa '+(d%60)+' dk'}
+function takipDurum(){return T.hata?T.hata:!T.son?'GPS aranıyor…':T.zayif?'GPS zayıf, bekleniyor':'Ölçülüyor'}
+function takipKart(){if(!T)return '<button class="vitrin" data-act="yolbasla"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg><span style="color:inherit"><b>Yolculuğu başlat</b><span>Kaç km gittiğini telefon ölçsün, bitince km\'ne ve yol maliyetine yazılsın.</span></span></button>';
+ var c=carById(T.c);
+ return '<div class="card takip"><h3>Yolculuk'+(S.arabalar.length>1&&c?' · '+esc(c.ad):'')+'</h3><div class="n"><span id="tkm">'+nf(T.m/1000,1)+'</span> km</div><div class="d"><span id="tsure">'+sureYaz(Date.now()-T.t0)+'</span> · <span id="tdurum">'+takipDurum()+'</span></div><div class="row"><button class="btn pri" data-act="yolbitir">Bitir</button><button class="btn" data-act="yolvazgec">Vazgeç</button></div><p>Bu sayfa açık ve ekran açık kalsın'+(kilit?' (ekranı açık tutuyoruz)':'')+'. Ekranı kilitlersen ya da başka uygulamaya (haritalar dahil) geçersen o sırada ölçemez. Konumun telefondan çıkmaz, gittiğin yol kaydedilmez.</p></div>'}
+function takipYaz(){if(!T)return;var a=$('#tkm');if(!a)return;a.textContent=nf(T.m/1000,1);$('#tsure').textContent=sureYaz(Date.now()-T.t0);$('#tdurum').textContent=takipDurum()}
+setInterval(takipYaz,5000);
+document.addEventListener('visibilitychange',function(){if(!T)return;if(document.hidden){T.kopuk=true;tSakla()}else{izleBasla();if(view==='ana'&&!$('#sheet').firstChild)render()}});
+function kmBirim(c){var v=S.vid;S.vid=c;var k=kmMaliyet(),r=null;
+ if(k)r=k.yakit;
+ S.vid=v;return r}
+function yuv(x,n){var p=Math.pow(10,n);return Math.round(x*p)/p}
+function yolSheet(x){var yeni=!x,c=yeni?T.c:x.c,km=yeni?yuv(T.m/1000,1):x.km,b=kmBirim(c),mal=yeni?(b!=null&&km>0?Math.round(b*km):''):(x.maliyet==null?'':x.maliyet);
+ var h='<h2>'+(yeni?'Yolculuk bitti':'Yolculuğu düzenle')+' <button class="x" data-act="kapat" aria-label="Kapat">×</button></h2>';
+ if(yeni&&T.kopukM>300)h+='<div class="note"><b>Arada ölçemediğimiz bir bölüm var</b> (kuş uçuşu yaklaşık '+nf(T.kopukM/1000,1)+' km). Onu toplama katmadık. Gerekiyorsa aşağıdaki km\'yi düzeltin.</div>';
+ else if(yeni)h+='<p class="sub">GPS ölçümü, sayaçtan biraz farklı çıkabilir. İsterseniz düzeltin.</p>';
+ h+='<form data-form="yolkayit" data-id="'+(yeni?'':x.id)+'" data-birim="'+(b==null?'':b)+'" novalidate>'+F('Kaç km gittin?','km','number',km||'','inputmode="decimal" step="0.1" min="0" placeholder="örn. 24,5" required')+F('Yakıt maliyeti (₺, '+(b!=null?'tahmini: km\'si '+tl(b,2):'isteğe bağlı')+')','maliyet','number',mal,'inputmode="decimal" step="any" min="0"')+F('Nereye? (isteğe bağlı)','not','text',yeni?'':x.not,'maxlength="60" placeholder="örn. İşe gidiş"');
+ if(yeni){h+=F('Köprü, otoyol, otopark ödedin mi? (₺, giderlere eklenir)','ek','number','','inputmode="decimal" step="0.01" min="0" placeholder="yoksa boş bırak"');
+  h+='<label class="fld chk"><input type="checkbox" name="sayac" checked><span>Kilometre sayacına ekle</span></label>'}
+ h+='<p class="sub">Yakıt maliyeti bilgi içindir; ay toplamına ayrıca eklenmez, çünkü yakıtı alırken zaten yazıyorsun.</p><button class="btn pri block" type="submit">Kaydet</button>'+(yeni?'<button class="btn block" type="button" style="margin-top:10px" data-act="kapat">Daha bitmedi, ölçmeye devam et</button>':'<button class="btn danger block" type="button" style="margin-top:10px" data-act="yolsil" data-id="'+x.id+'">Bu yolculuğu sil</button>')+'</form>';
+ openSheet(h)}
+function sayacOynat(cid,fark){var c=carById(cid);if(!c||!fark)return;var v=S.vid;S.vid=cid;var simdi=kmNow();S.vid=v;c.km=Math.max(0,yuv(simdi+fark,1))}
+function yolKaydet(f,id){var e=f.elements,km=numN(e.km.value),m=numN(e.maliyet.value);
+ if(!(km>0))return toast('Kaç km gittiğini yaz');if(km>5000)return toast('Bu km fazla görünüyor, kontrol et');if(m!=null&&m<0)return toast('Tutar eksi olamaz');
+ km=yuv(km,1);
+ if(id){var x=S.yol.filter(function(y){return y.id===id})[0];if(!x)return closeSheet();if(x.eklenen){sayacOynat(x.c,km-x.eklenen);x.eklenen=km}x.km=km;x.maliyet=m;x.not=e.not.value.trim()}
+ else{if(!T)return closeSheet();var ek=numN(e.ek.value);if(ek!=null&&ek<0)return toast('Tutar eksi olamaz');
+  var c=carById(T.c),v=S.vid;S.vid=T.c;var bilinen=kmNow();S.vid=v;
+  var ekle=e.sayac.checked&&bilinen>0;
+  if(ekle)sayacOynat(T.c,km);
+  S.yol.push({id:uid(),c:T.c,d:today,km:km,maliyet:m,not:e.not.value.trim(),eklenen:ekle?km:0});
+  if(ek>0)S.gider.push({id:uid(),c:T.c,d:today,t:'diger',tutar:ek,lt:null,km:null,tam:false,not:'Köprü / otoyol',yer:''});
+  var yok=e.sayac.checked&&!(bilinen>0);yolBirak();save();closeSheet();render();return toast(yok?'Kaydedildi. Sayaca eklemek için Bakım sekmesinde km\'ni bir kez yaz.':'Yolculuk kaydedildi: '+nf(km,1)+' km')}
+ save();closeSheet();render();toast('Kaydedildi')}
+function yolListe(){var l=mine('yol').sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:0}),h='<div class="card"><h3>Yolculuklar</h3>';
+ if(!l.length)return h+'<div class="empty">Henüz ölçülmüş yolculuk yok. Ana sayfadaki "Yolculuğu başlat" ile ilkini ölç.</div></div>';
+ var mk=today.slice(0,7),km=0,m=0;l.forEach(function(x){if(x.d.indexOf(mk)===0){km+=x.km;m+=x.maliyet||0}});
+ h+='<p class="sub">Bu ay '+nf(km,1)+' km'+(m>0?', yaklaşık '+tl(Math.round(m))+' yakıt':'')+'</p>';
+ return h+l.slice(0,30).map(function(x){return '<div class="it"><div class="main"><b>'+esc(x.not||'Yolculuk')+'</b><span>'+fmtD(x.d)+' · '+nf(x.km,1)+' km</span></div><div class="side">'+(x.maliyet>0?tl(Math.round(x.maliyet)):'')+'</div><button class="mini" data-act="yduz" data-id="'+x.id+'">Düzenle</button></div>'}).join('')+'</div>'}
+
 /* ---------- çizim ---------- */
 var NAV=[['ana','Ana sayfa'],['tarih','Tarihler'],['bakim','Bakım'],['yakit','Yakıt'],['rapor','Satarken']];
 function buildNav(){$('#nav').innerHTML=NAV.map(function(n){return '<button data-act="nav" data-v="'+n[0]+'">'+ic(n[0])+'<span>'+n[1]+'</span></button>'}).join('')}
@@ -470,13 +551,16 @@ function submit(f){var k=f.getAttribute('data-form'),el=f.elements,id=f.getAttri
   var g={id:uid(),c:S.vid,d:d,t:t,tutar:tut,lt:null,km:null,tam:false,not:'',yer:''};
   if(t==='yakit'){g.lt=numN(el.lt.value);if(g.lt!=null&&!(g.lt>0))g.lt=null;g.km=numN(el.km.value);g.tam=el.tam.checked}
   else if(t==='bakim'){g.not=el.not.value.trim();g.yer=el.yer.value.trim();g.km=numN(el.km.value)}else g.not=el.not.value;
-  if(id){var eski=S.gider.filter(function(y){return y.id===id})[0];if(!eski)return closeSheet();g.id=id;g.c=eski.c;S.gider[S.gider.indexOf(eski)]=g}else S.gider.push(g);
+  if(g.km!=null&&g.km<0)return toast('Kilometre eksi olamaz');
+  if(g.km!=null&&kmNow()>0&&g.km>kmNow()+20000&&!confirm(nf(g.km)+' km, son kayıttan '+nf(g.km-kmNow())+' km fazla. Fazla bir rakam yazmış olabilirsiniz. Yine de kaydedilsin mi?'))return;
+  if(id){var eski=S.gider.filter(function(y){return y.id===id})[0];if(!eski)return closeSheet();g.id=id;g.c=eski.c;S.gider[S.gider.indexOf(eski)]=g;var ec=carById(g.c);if(ec&&eski.km!=null&&ec.km===eski.km&&(g.km==null||g.km<eski.km))ec.km=g.km}else S.gider.push(g);
   if(g.km!=null&&g.km>(car().km||0))car().km=g.km;save();closeSheet();render();toast(tut>0?'Kaydedildi: '+tl(tut,tut%1?2:0):'Kaydedildi');return}
  if(k==='tarih'){var ad=el.ad.value.trim(),tr=el.tarih.value;if(!ad)return toast('Neyin tarihi olduğunu yazın');if(!isDate(tr))return toast('Tarihi seçin');var c=el.c?el.c.value:S.vid;
   if(id){var x=S.tarih.filter(function(y){return y.id===id})[0];if(x){x.ad=ad;x.tarih=tr;x.c=c}}else S.tarih.push({id:uid(),c:c,ad:ad,tarih:tr});save();closeSheet();render();toast('Kaydedildi');return}
  if(k==='yenile'){var x2=S.tarih.filter(function(y){return y.id===id})[0],nt=el.tarih.value,tu=numN(el.tutar.value);if(!x2)return closeSheet();if(!isDate(nt))return toast('Yeni tarihi seçin');if(tu!=null&&tu<0)return toast('Tutar eksi olamaz');
   x2.tarih=nt;if(tu>0)S.gider.push({id:uid(),c:x2.c,d:today,t:'diger',tutar:tu,lt:null,km:null,tam:false,not:x2.ad+' yenileme',yer:''});save();closeSheet();render();toast(x2.ad+' yenilendi');return}
  if(k==='yol')return;
+ if(k==='yolkayit')return yolKaydet(f,id);
  if(k==='kur'){var c0=car(),md=el.model.value.trim(),k0=numN(el.km.value),mu=el.muayene.value;if(k0!=null&&k0<0)return toast('Kilometre eksi olamaz');
   if(md){c0.model=md;if(c0.ad==='Arabam')c0.ad=md}if(k0!=null)c0.km=k0;if(isDate(mu))S.tarih.push({id:uid(),c:c0.id,ad:'Muayene',tarih:mu});save();closeSheet();render();toast('Hazır');return}
  if(k==='km'){var km=numN(el.km.value);if(km==null||km<0)return toast('Kilometreyi yazın');if(km<kmNow()&&!confirm('Bu değer son kayıttan ('+nf(kmNow())+' km) küçük. Yine de kaydedilsin mi?'))return;car().km=km;save();render();toast('Km kaydedildi');return}
@@ -486,21 +570,27 @@ function submit(f){var k=f.getAttribute('data-form'),el=f.elements,id=f.getAttri
 function onClick(e){var el=e.target.closest('[data-act]');if(!el)return;var a=el.getAttribute('data-act'),id=el.getAttribute('data-id');
  if(a==='bg'){if(e.target===el)closeSheet();return}
  if(a==='kapat'){closeSheet();return}
+ if(a==='gerial'){if(SNAP){S=clean(JSON.parse(SNAP));SNAP=null;save();closeSheet();render();toast('Geri alındı')}return}
  if(a==='nav'){go(el.getAttribute('data-v'));return}
  if(a==='ayar'){ayar();return}
  if(a==='basla'){S.welcomed=true;save();render();kurSheet();return}
- if(a==='kendi'){if(!confirm('Örnek veriler silinsin ve boş defterle başlansın mı?'))return;geriNokta();var by0=S.buyuk;S=def();S.buyuk=by0;S.welcomed=true;save();view='ana';render();kurSheet();return}
- if(a==='ornek'){if(S.gider.length||S.tarih.length){if(!confirm('Örnek veriler şimdiki bilgilerinizin yerine geçsin mi?'))return;geriNokta()}S=sample();save();closeSheet();view='ana';render();toast('Örnek veriler yüklendi');return}
- if(a==='sifirla'){if(confirm('Bütün bilgiler bu telefondan silinsin mi? Geri alınamaz. Önce yedek almanız önerilir.')){geriNokta();var by=S.buyuk;S=def();S.buyuk=by;S.welcomed=true;save();closeSheet();view='ana';render();toast('Her şey silindi')}return}
+ if(a==='kendi'){if(!confirm('Örnek veriler silinsin ve boş defterle başlansın mı?'))return;geriNokta();if(T)yolBirak();var by0=S.buyuk;S=def();S.buyuk=by0;S.welcomed=true;save();view='ana';render();kurSheet();return}
+ if(a==='ornek'){if(S.gider.length||S.tarih.length){if(!confirm('Örnek veriler şimdiki bilgilerinizin yerine geçsin mi?'))return;geriNokta()}if(T)yolBirak();S=sample();save();closeSheet();view='ana';render();toast('Örnek veriler yüklendi');return}
+ if(a==='sifirla'){if(confirm('Bütün bilgiler bu telefondan silinsin mi? Geri alınamaz. Önce yedek almanız önerilir.')){geriNokta();if(T)yolBirak();var by=S.buyuk;S=def();S.buyuk=by;S.welcomed=true;save();closeSheet();view='ana';render();toast('Her şey silindi')}return}
  if(a==='yazi'){S.buyuk=el.getAttribute('data-b')==='1';save();render();ayar();return}
  if(a==='yedek'){yedekAl();return}
  if(a==='yukle'){$('#file').value='';$('#file').click();return}
  if(a==='caradd'){var c={id:uid(),ad:el.getAttribute('data-v')||'Araç '+(S.arabalar.length+1),plaka:'',km:null,model:'',yil:''};S.arabalar.push(c);S.bakim=S.bakim.concat(defBakim(c.id));S.vid=c.id;save();render();ayar();return}
- if(a==='carsil'){if(confirm('Bu araç ve bütün kayıtları silinsin mi?')){S.arabalar=S.arabalar.filter(function(c){return c.id!==id});['gider','tarih','bakim'].forEach(function(k){S[k]=S[k].filter(function(x){return x.c!==id})});if(S.vid===id)S.vid=S.arabalar[0].id;save();render();ayar()}return}
+ if(a==='carsil'){if(confirm('Bu araç ve bütün kayıtları silinsin mi?')){var sn3=JSON.stringify(S);S.arabalar=S.arabalar.filter(function(c){return c.id!==id});['gider','tarih','bakim','yol'].forEach(function(k){S[k]=S[k].filter(function(x){return x.c!==id})});if(T&&T.c===id)yolBirak();if(S.vid===id)S.vid=S.arabalar[0].id;save();render();closeSheet();silindi('Araç silindi',sn3)}return}
  if(a==='ekle'){openSheet(eklesheet(el.getAttribute('data-t')));var inp=$('#sheet input[name=tutar]');if(inp)setTimeout(function(){inp.focus()},50);return}
  if(a==='gduz'){var ge=S.gider.filter(function(y){return y.id===id})[0];if(ge)openSheet(eklesheet(ge.t,ge));return}
- if(a==='gsil'){if(confirm('Bu kayıt silinsin mi?')){S.gider=S.gider.filter(function(g){return g.id!==id});save();closeSheet();render()}return}
+ if(a==='gsil'){var sn=JSON.stringify(S);S.gider=S.gider.filter(function(g){return g.id!==id});save();closeSheet();render();silindi('Kayıt silindi',sn);return}
  if(a==='hepsi'){SHOW=1;render();return}
+ if(a==='yolbasla'){yolBaslat();return}
+ if(a==='yolbitir'){if(T)yolSheet(null);return}
+ if(a==='yolvazgec'){if(confirm('Bu yolculuk kaydedilmeden silinsin mi?')){yolBirak();render()}return}
+ if(a==='yduz'){var yx=S.yol.filter(function(y){return y.id===id})[0];if(yx)yolSheet(yx);return}
+ if(a==='yolsil'){var ys=S.yol.filter(function(y){return y.id===id})[0];if(ys&&confirm('Bu yolculuk silinsin mi?'+(ys.eklenen?' '+nf(ys.eklenen,1)+' km sayaçtan da düşülür.':''))){geriNokta();S.yol.splice(S.yol.indexOf(ys),1);if(ys.eklenen){var yc=carById(ys.c);if(yc&&yc.km!=null)yc.km=Math.max(0,yuv(yc.km-ys.eklenen,1))}save();closeSheet();render()}return}
  if(a==='tekle'){openSheet(tsheet(null));var pv=el.getAttribute('data-v');if(pv)$('#sheet form').elements.ad.value=pv;return}
  if(a==='mtv'){S.mtv[id]=1;save();render();toast('MTV ödendi olarak işaretlendi');return}
  if(a==='ics1'){var xi=S.tarih.filter(function(y){return y.id===id});icsVer(xi);return}
@@ -511,7 +601,7 @@ function onClick(e){var el=e.target.closest('[data-act]');if(!el)return;var a=el
  if(a==='yazdir'){if(window.print)window.print();else toast('Bu tarayıcıda yazdırma yok. Sayfayı Safari veya Chrome ile açın.');return}
  if(a==='ilan'){var mt=ilanMetni();copyText(mt).then(function(ok){if(ok)toast('Kopyalandı. İlan açıklamasına yapıştırabilirsiniz.');else openSheet('<h2>İlan metni <button class="x" data-act="kapat" aria-label="Kapat">×</button></h2><textarea class="wa" readonly>'+esc(mt)+'</textarea>')});return}
  if(a==='tduz'){var x=S.tarih.filter(function(y){return y.id===id})[0];if(x)openSheet(tsheet(x));return}
- if(a==='tsil'){if(confirm('Bu tarih silinsin mi?')){S.tarih=S.tarih.filter(function(y){return y.id!==id});save();render()}return}
+ if(a==='tsil'){var sn2=JSON.stringify(S);S.tarih=S.tarih.filter(function(y){return y.id!==id});save();render();silindi('Tarih silindi',sn2);return}
  if(a==='oneri'){var f=$('#sheet form');f.elements.ad.value=el.getAttribute('data-v');return}
  if(a==='yenile'){var x3=S.tarih.filter(function(y){return y.id===id})[0];if(x3)yenileSheet(x3);return}
  if(a==='wa1'){var x4=S.tarih.filter(function(y){return y.id===id})[0];if(x4)doCopy(waOne(x4));return}
@@ -532,7 +622,9 @@ document.addEventListener('change',function(e){var t=e.target,ch=t.getAttribute&
 document.addEventListener('input',function(e){if(e.target.closest&&e.target.closest('#yol'))yolHesapla()});
 document.addEventListener('change',function(e){if(e.target.closest&&e.target.closest('#yol'))yolHesapla()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet()});
-buildNav();car();render();warnBar();
+function gunBak(){var t=ds(new Date());if(t!==today){today=t;if(!$('#sheet').firstChild)render()}}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)gunBak()});window.addEventListener('focus',gunBak);setInterval(gunBak,60000);
+buildNav();car();render();warnBar();if(T){if(navigator.geolocation)izleBasla();else yolBirak()}
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(function(){});
 })();
 </script>
