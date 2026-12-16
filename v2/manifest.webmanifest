@@ -5,12 +5,17 @@
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "background_color": "#f6f1e7",
- "theme_color": "#f6f1e7",
+ "background_color": "#070b18",
+ "theme_color": "#070b18",
  "icons": [
   {
    "src": "ikon.png",
    "sizes": "180x180",
+   "type": "image/png"
+  },
+  {
+   "src": "ikon-512.png",
+   "sizes": "512x512",
    "type": "image/png"
   }
  ]
