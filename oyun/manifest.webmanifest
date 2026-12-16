@@ -1,0 +1,23 @@
+{
+ "name": "Vapur Çaycısı",
+ "short_name": "Çaycı",
+ "lang": "tr",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#14102b",
+ "theme_color": "#14102b",
+ "icons": [
+  {
+   "src": "ikon.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  },
+  {
+   "src": "ikon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}
