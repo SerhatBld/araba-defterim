@@ -228,7 +228,7 @@ function defBakim(c){return DEF_BAKIM.map(function(b){return {id:uid(),c:c,ad:b[
 function def(){var id=uid();return {v:2,buyuk:false,ornek:false,vid:id,welcomed:false,yedek:'',mtv:{},rapor:{tutar:true,plaka:false,yakit:false},arabalar:[{id:id,ad:'Arabam',plaka:'',km:null,model:'',yil:''}],gider:[],yol:[],tarih:[],bakim:defBakim(id)}}
 function clean(o){var d=def();if(!o||typeof o!=='object')return d;
  d.buyuk=!!o.buyuk;d.welcomed=!!o.welcomed;d.ornek=!!o.ornek;d.yedek=isDate(o.yedek)?o.yedek:'';
- if(o.mtv&&typeof o.mtv==='object')Object.keys(o.mtv).forEach(function(k){if(o.mtv[k])d.mtv[k]=1});
+ if(o.mtv&&typeof o.mtv==='object')Object.keys(o.mtv).forEach(function(k){var m=o.mtv[k];if(!m)return;var v={};if(typeof m==='object'){if(isDate(m.d))v.d=m.d;if(numN(m.tutar)>0)v.tutar=numN(m.tutar);if(typeof m.g==='string')v.g=m.g.slice(0,30)}d.mtv[k]=v});
  if(o.rapor&&typeof o.rapor==='object')['tutar','plaka','yakit'].forEach(function(k){if(typeof o.rapor[k]==='boolean')d.rapor[k]=o.rapor[k]});
  if(Array.isArray(o.arabalar)){var a=o.arabalar.filter(function(c){return c&&typeof c.id==='string'&&c.id}).slice(0,10).map(function(c){return {id:c.id,ad:String(c.ad||'Arabam').slice(0,40),plaka:String(c.plaka||'').slice(0,20),km:numN(c.km),model:String(c.model||'').slice(0,60),yil:String(c.yil||'').slice(0,4)}});if(a.length)d.arabalar=a}
  var ids={};d.arabalar.forEach(function(c){ids[c.id]=1});
@@ -330,12 +330,19 @@ function vTarih(){var c=car(),h='<h1 class="pt">Kime ne zaman?</h1><p class="sub
   else h+='<div class="it"><div class="main"><b>'+k[0]+'</b><span>Tarih girilmedi</span></div><button class="btn sm" data-act="tekle" data-v="'+k[0]+'">Tarih gir</button></div>'});
  mtvList(c).forEach(function(x){var i=tInfo(x);h+='<div class="it"><div class="main"><b>'+x.ad+'</b><span>Son gün '+fmtD(x.tarih)+' · '+kalan(i.n)+'</span></div><button class="btn sm" data-act="mtv" data-id="'+x.id+'">Ödedim</button></div>'});
  h+='<p class="sub" style="margin:10px 0 0;font-size:.78em">MTV son günleri kendiliğinden gelir. Resmî tatil veya erteleme olursa GİB duyurusu geçerlidir.</p></div>';
+ h+=mtvOdenen();
  h+='<div class="row" style="margin-bottom:14px"><button class="btn pri" data-act="tekle">+ Tarih ekle</button><button class="btn" data-act="icsall">Telefon takvimine ekle</button><button class="btn wa" data-act="waall">WhatsApp için kopyala</button></div>';
  var l=S.tarih.slice().sort(function(a,b){return a.tarih<b.tarih?-1:a.tarih>b.tarih?1:0});
  if(!l.length)h+='<div class="card"><div class="empty">Henüz tarih yok. "Tarih ekle" ile muayene veya sigorta tarihini girin, geri sayım kendiliğinden başlar.</div></div>';
  l.forEach(function(x){var i=tInfo(x),c=carById(x.c);h+='<div class="dl '+i.st+'"><div class="h"><div><div class="t">'+esc(x.ad)+'</div><div class="w">'+esc(c?c.ad:'')+'</div></div>'+chip(i.st,kalan(i.n))+'</div><div class="dt">'+fmtD(x.tarih)+'</div><div class="acts"><button class="btn sm" data-act="yenile" data-id="'+x.id+'">Yenilendi</button><button class="btn sm" data-act="ics1" data-id="'+x.id+'">Takvime ekle</button><button class="btn sm wa" data-act="wa1" data-id="'+x.id+'">Kopyala</button><button class="btn sm" data-act="tduz" data-id="'+x.id+'">Düzenle</button><button class="mini bad" data-act="tsil" data-id="'+x.id+'">Sil</button></div></div>'});
  return h}
 
+function mtvAd(k){var p=String(k).split('|')[1]||'',q=p.split('-');return 'MTV '+(q[1]||'')+'. taksit '+(q[0]||'')}
+function mtvOdenen(){var ks=Object.keys(S.mtv).filter(function(k){return carById(k.split('|')[0])}).sort(function(a,b){var x=a.split('|')[1],y=b.split('|')[1];return x<y?1:x>y?-1:0});
+ if(!ks.length)return '';
+ return '<div class="card"><h3>Ödenenler</h3>'+ks.map(function(k){var v=S.mtv[k],c=carById(k.split('|')[0]);
+  return '<div class="it"><div class="main"><b>'+mtvAd(k)+'</b><span>'+(v.d?'Ödendi: '+fmtD(v.d)+(v.tutar>0?' · '+tl(v.tutar,v.tutar%1?2:0):''):'Ödendi (tarih kaydı yok)')+(S.arabalar.length>1&&c?' · '+esc(c.ad):'')+'</span></div><button class="btn sm" data-act="mtvgeri" data-id="'+esc(k)+'">Ödenmedi say</button></div>'}).join('')+'</div>'}
+function mtvSheet(k){openSheet('<h2>'+mtvAd(k)+' ödendi mi? <button class="x" data-act="kapat" aria-label="Kapat">×</button></h2><p class="sub">Kaydedince hatırlatma kalkar, ama silinmez: Tarihler sekmesinde "Ödenenler"de durur ve istediğiniz zaman geri alabilirsiniz.</p><form data-form="mtv" data-id="'+esc(k)+'" novalidate>'+F('Ne zaman ödediniz?','d','date',today,'required')+F('Ödenen tutar (₺, isteğe bağlı)','tutar','number','','inputmode="decimal" step="0.01" min="0"')+'<label class="fld chk"><input type="checkbox" name="yaz" checked><span>Giderlere de yaz</span></label><button class="btn pri block" type="submit">Evet, ödedim</button><button class="btn block" type="button" style="margin-top:10px" data-act="kapat">Vazgeç</button></form>')}
 /* ---------- takvim dosyası ---------- */
 function icsEsc(t){return String(t).replace(/[\\;,]/g,'\\$&').replace(/\r?\n/g,'\\n')}
 function icsMake(list){var st=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,''),o=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Araba Defterim//TR','CALSCALE:GREGORIAN','METHOD:PUBLISH'];
@@ -558,14 +565,16 @@ function submit(f){var k=f.getAttribute('data-form'),el=f.elements,id=f.getAttri
  if(k==='tarih'){var ad=el.ad.value.trim(),tr=el.tarih.value;if(!ad)return toast('Neyin tarihi olduğunu yazın');if(!isDate(tr))return toast('Tarihi seçin');var c=el.c?el.c.value:S.vid;
   if(id){var x=S.tarih.filter(function(y){return y.id===id})[0];if(x){x.ad=ad;x.tarih=tr;x.c=c}}else S.tarih.push({id:uid(),c:c,ad:ad,tarih:tr});save();closeSheet();render();toast('Kaydedildi');return}
  if(k==='yenile'){var x2=S.tarih.filter(function(y){return y.id===id})[0],nt=el.tarih.value,tu=numN(el.tutar.value);if(!x2)return closeSheet();if(!isDate(nt))return toast('Yeni tarihi seçin');if(tu!=null&&tu<0)return toast('Tutar eksi olamaz');
-  x2.tarih=nt;if(tu>0)S.gider.push({id:uid(),c:x2.c,d:today,t:'diger',tutar:tu,lt:null,km:null,tam:false,not:x2.ad+' yenileme',yer:''});save();closeSheet();render();toast(x2.ad+' yenilendi');return}
+  var snY=JSON.stringify(S);x2.tarih=nt;if(tu>0)S.gider.push({id:uid(),c:x2.c,d:today,t:'diger',tutar:tu,lt:null,km:null,tam:false,not:x2.ad+' yenileme',yer:''});save();closeSheet();render();silindi(x2.ad+' yenilendi',snY);return}
+ if(k==='mtv'){var mk=id,md=el.d.value,mt=numN(el.tutar.value);if(!isDate(md))return toast('Tarihi seçin');if(mt!=null&&mt<0)return toast('Tutar eksi olamaz');var snM=JSON.stringify(S),mv={d:md};if(mt>0){mv.tutar=mt;if(el.yaz.checked){var gid=uid();mv.g=gid;S.gider.push({id:gid,c:mk.split('|')[0],d:md,t:'diger',tutar:mt,lt:null,km:null,tam:false,not:mtvAd(mk),yer:''})}}
+  S.mtv[mk]=mv;save();closeSheet();render();silindi(mtvAd(mk)+' ödendi olarak kaydedildi',snM);return}
  if(k==='yol')return;
  if(k==='yolkayit')return yolKaydet(f,id);
  if(k==='kur'){var c0=car(),md=el.model.value.trim(),k0=numN(el.km.value),mu=el.muayene.value;if(k0!=null&&k0<0)return toast('Kilometre eksi olamaz');
   if(md){c0.model=md;if(c0.ad==='Arabam')c0.ad=md}if(k0!=null)c0.km=k0;if(isDate(mu))S.tarih.push({id:uid(),c:c0.id,ad:'Muayene',tarih:mu});save();closeSheet();render();toast('Hazır');return}
  if(k==='km'){var km=numN(el.km.value);if(km==null||km<0)return toast('Kilometreyi yazın');if(km<kmNow()&&!confirm('Bu değer son kayıttan ('+nf(kmNow())+' km) küçük. Yine de kaydedilsin mi?'))return;car().km=km;save();render();toast('Km kaydedildi');return}
  if(k==='yapildi'){var b=S.bakim.filter(function(y){return y.id===id})[0],kk=numN(el.km.value),tt=numN(el.tutar.value),dd=el.d.value;if(!b)return closeSheet();if(kk==null||kk<0)return toast('Kaç km\'de yapıldığını yazın');if(!isDate(dd))return toast('Tarihi seçin');
-  b.sonKm=kk;b.sonTarih=dd;var cc=carById(b.c);if(cc&&kk>(cc.km||0))cc.km=kk;if(tt!=null&&tt<0)return toast('Tutar eksi olamaz');S.gider.push({id:uid(),c:b.c,d:dd,t:'bakim',tutar:tt||0,lt:null,km:kk,tam:false,not:b.ad,yer:''});save();closeSheet();render();toast('Kaydedildi');return}
+  if(tt!=null&&tt<0)return toast('Tutar eksi olamaz');var snP=JSON.stringify(S);b.sonKm=kk;b.sonTarih=dd;var cc=carById(b.c);if(cc&&kk>(cc.km||0))cc.km=kk;if(tt!=null&&tt<0)return toast('Tutar eksi olamaz');S.gider.push({id:uid(),c:b.c,d:dd,t:'bakim',tutar:tt||0,lt:null,km:kk,tam:false,not:b.ad,yer:''});save();closeSheet();render();silindi('Kaydedildi',snP);return}
  if(k==='aralik'){var b2=S.bakim.filter(function(y){return y.id===id})[0],al=numN(el.aralik.value),sk=numN(el.sonKm.value);if(!b2)return closeSheet();if(!(al>=500))return toast('Aralık en az 500 km olmalı');var am=numN(el.ay.value),st=el.sonTarih.value;if(am>0&&!isDate(st))return toast('Son yapıldığı tarihi de seçin');b2.aralik=al;b2.sonKm=sk;b2.ay=am>0?Math.round(am):null;b2.sonTarih=isDate(st)?st:null;save();closeSheet();render();toast('Kaydedildi')}}
 function onClick(e){var el=e.target.closest('[data-act]');if(!el)return;var a=el.getAttribute('data-act'),id=el.getAttribute('data-id');
  if(a==='bg'){if(e.target===el)closeSheet();return}
@@ -592,7 +601,8 @@ function onClick(e){var el=e.target.closest('[data-act]');if(!el)return;var a=el
  if(a==='yduz'){var yx=S.yol.filter(function(y){return y.id===id})[0];if(yx)yolSheet(yx);return}
  if(a==='yolsil'){var ys=S.yol.filter(function(y){return y.id===id})[0];if(ys&&confirm('Bu yolculuk silinsin mi?'+(ys.eklenen?' '+nf(ys.eklenen,1)+' km sayaçtan da düşülür.':''))){geriNokta();S.yol.splice(S.yol.indexOf(ys),1);if(ys.eklenen){var yc=carById(ys.c);if(yc&&yc.km!=null)yc.km=Math.max(0,yuv(yc.km-ys.eklenen,1))}save();closeSheet();render()}return}
  if(a==='tekle'){openSheet(tsheet(null));var pv=el.getAttribute('data-v');if(pv)$('#sheet form').elements.ad.value=pv;return}
- if(a==='mtv'){S.mtv[id]=1;save();render();toast('MTV ödendi olarak işaretlendi');return}
+ if(a==='mtv'){mtvSheet(id);return}
+ if(a==='mtvgeri'){if(S.mtv[id]&&confirm(mtvAd(id)+' ödenmedi sayılsın mı?'+(S.mtv[id].g?' Giderlere yazılan kayıt da kalkar.':''))){var snG=JSON.stringify(S);var g0=S.mtv[id].g;delete S.mtv[id];if(g0)S.gider=S.gider.filter(function(x){return x.id!==g0});save();render();silindi('Ödenmedi sayıldı',snG)}return}
  if(a==='ics1'){var xi=S.tarih.filter(function(y){return y.id===id});icsVer(xi);return}
  if(a==='icsall'){var all=S.tarih.slice();S.arabalar.forEach(function(c){all=all.concat(mtvList(c))});icsVer(all);return}
  if(a==='excel'){if(!S.gider.length)return toast('Önce bir gider ekleyin');ver('araba-defterim-'+today+'.csv','text/csv',csvMake(),function(){toast('Excel dosyası hazır')});return}
