@@ -386,6 +386,9 @@ html[data-etk-hareket="kapali"] *{animation:none!important;transition:none!impor
   Kar.yuzey = YUZEY;
   let kc, kg, kw, kh, kRaf = 0, kSon = 0, flakes = [], dokulen = [], hedefSayi = 45, azSayi = false, kAcik = false;
   let yuzeyler = [], tarama = 0, cizim = 0, duraklat = 0, egim = 0;
+  let hava = 0, sonOlay = 0;                       // kar küresi: havadaki karın yatay hızı (px/sn)
+  const tel = [0, 0], salinimYon = [0, 0];        // telefonun hızı (m/sn, sağ ve yukarı artı) ve son salınım yönü
+  const telHiz = () => Math.max(-520, Math.min(520, tel[0] * 520));
   const bilgi = new WeakMap(), tuvalli = new Set();
   const rnd = (a, b) => a + Math.random() * (b - a);
   function yeniFlake(rastgeleY) { return { x0: Math.random() * kw, y: rastgeleY ? Math.random() * kh : -8, r: rnd(1, 3), vt: rnd(28, 62), vy: rnd(10, 30), s: Math.random() * 6.28, f: rnd(.5, 1.4), a: rnd(5, 16), x: 0 }; }
@@ -505,6 +508,8 @@ html[data-etk-hareket="kapali"] *{animation:none!important;transition:none!impor
     }
     while (flakes.length < hedefSayi) flakes.push(yeniFlake(false));
     if (flakes.length > hedefSayi) flakes.length = hedefSayi;
+    if (performance.now() - sonOlay > 150) tel[0] = tel[1] = salinimYon[0] = salinimYon[1] = 0;
+    hava += (telHiz() - hava) * Math.min(1, dt * 14);
     const acikTema = document.documentElement.dataset.tema === 'acik';
     kg.clearRect(0, 0, kw, kh);
     kg.fillStyle = acikTema ? 'rgba(120,150,190,.9)' : 'rgba(255,255,255,.92)';
@@ -512,7 +517,7 @@ html[data-etk-hareket="kapali"] *{animation:none!important;transition:none!impor
     for (let i = 0; i < flakes.length; i++) {
       const f = flakes[i], once = f.y;
       f.vy += (f.vt - f.vy) * Math.min(1, dt * 2.2); f.y += f.vy * dt; f.s += f.f * dt;
-      f.x0 += egim * 40 * dt; if (f.x0 > kw + 12) f.x0 -= kw + 24; else if (f.x0 < -12) f.x0 += kw + 24;
+      f.x0 += (egim * 40 + hava * (.55 + f.r * .15)) * dt; if (f.x0 > kw + 12) f.x0 -= kw + 24; else if (f.x0 < -12) f.x0 += kw + 24;
       f.x = f.x0 + Math.sin(f.s) * f.a;
       let kondu = false;
       if (t > duraklat) for (const b of ekranda) {
@@ -531,7 +536,8 @@ html[data-etk-hareket="kapali"] *{animation:none!important;transition:none!impor
     const kalan = [];
     for (const f of dokulen) {
       const once = f.y;
-      f.vy = Math.min(420, f.vy + 620 * dt); f.vx = f.vx * (1 - .9 * dt) + egim * 90 * dt;
+      f.vy = Math.min(420, f.vy + 620 * dt); if (Math.abs(hava) > 15) f.vx += (hava * (.6 + f.r * .14) - f.vx) * Math.min(1, dt * 14);   // salınımı izle
+      else f.vx = f.vx * (1 - 1.8 * dt) + egim * 90 * dt;
       f.y += f.vy * dt; f.x += f.vx * dt;
       if (f.y > kh + 8 || f.x < -20 || f.x > kw + 20) continue;
       let kondu = false;
@@ -584,7 +590,36 @@ html[data-etk-hareket="kapali"] *{animation:none!important;transition:none!impor
     duraklat = performance.now() + 2500;
     if (n) E.titret([20, 30, 20]);
   };
-  Kar.olcum = () => ({ n: dokulen.length, vx: dokulen.reduce((t, f) => t + f.vx, 0) / (dokulen.length || 1), enKucukVy: dokulen.reduce((t, f) => Math.min(t, f.vy), 1e9), egim });
+  // her salınımda birikmiş karın bir bölümü, o anki yöne doğru, yukarı hız olmadan dökülür
+  function azDok(vx) {
+    let n = 0;
+    for (const b of tuvalli) {
+      if (!b.gorunur || !b.yigin || b.rect.bottom <= 0 || b.rect.top >= kh) continue;
+      for (let i = 0; i < b.yigin.length; i++) {
+        const y = b.yigin[i]; if (y < .6) { b.yigin[i] = 0; continue; }
+        b.yigin[i] = y * .72;
+        if (dokulen.length < 320 && Math.random() < .45) { dokulen.push({ kaynak: b, x: b.rect.left + i * KOL + rnd(-3, 3), y: b.rect.top - rnd(0, y), r: rnd(1.3, 3.2), vx: vx * rnd(.35, .7) + rnd(-12, 12), vy: rnd(0, 35) }); n++; }
+      }
+      yiginCiz(b);
+    }
+    duraklat = performance.now() + 2500;
+    if (n) E.titret(12);
+  }
+  // ivme (ekran eksenleri, m/sn²) -> telefon hızı: sızıntılı integral; el durunca hızla sıfırlanır
+  let sakin = 0;
+  Kar.hareketVer = function (ax, ay, dt) {
+    const simdi = performance.now(); sonOlay = simdi;
+    if (Math.hypot(ax, ay) < 1.5) { if (!sakin) sakin = simdi; } else sakin = 0;
+    const sonum = Math.exp(-dt / (sakin && simdi - sakin > 110 ? .12 : .8));
+    [ax, ay].forEach((a, i) => {
+      tel[i] = (tel[i] + a * dt) * sonum;
+      if (!kAcik) return;
+      const yon = tel[i] > .15 ? 1 : tel[i] < -.15 ? -1 : 0;
+      if (yon && yon !== salinimYon[i]) { salinimYon[i] = yon; hava = telHiz(); azDok(i ? 0 : yon * Math.max(140, Math.abs(hava))); }
+      else if (sakin && simdi - sakin > 350) salinimYon[i] = 0;
+    });
+  };
+  Kar.olcum = () => ({ hava, tel: tel[0], n: dokulen.length, vx: dokulen.reduce((t, f) => t + f.vx, 0) / (dokulen.length || 1), enKucukVy: dokulen.reduce((t, f) => Math.min(t, f.vy), 1e9), egim });
 
   // ---------- düğmeye dokununca: düğmeden küçük kar patlaması (tek yukarı saçılan yer) ----------
   Kar.patlat = function (el) {
@@ -630,13 +665,13 @@ html[data-etk-hareket="kapali"] *{animation:none!important;transition:none!impor
   }
 
   // ---------- sallama ----------
-  let dinliyor = false, sinyal = false, reddedildi = false, izinSozu = null, bekliyor = false, sonSalla = 0, onceki = null;
+  let dinliyor = false, sinyal = false, reddedildi = false, izinSozu = null, bekliyor = false, onceki = 0;
   const izinGerek = () => typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function';
   // Cihaz eksenleri -> ekran eksenleri (x sağ, y yukarı). aci: screen.orientation.angle
   Kar.ekrana = (x, y, aci) => aci === 90 ? [-y, x] : aci === 180 ? [-x, -y] : (aci === 270 || aci === -90) ? [y, -x] : [x, y];
-  // iOS Safari ivme işaretini Android/standardın tersine verir
+  // iOS Safari ivme işaretini standardın (W3C DeviceOrientation) tersine verir: düz masada z = -9.8 (W3C public-geolocation listesi, 2014)
   Kar.ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  let yercekimi = null, suz = [0, 0, 0], kurulu = true, sakin = 0;
+  let yercekimi = null;
   function hareketDinle(ev) {
     const inc = ev.accelerationIncludingGravity, lin = ev.acceleration;
     const veri = inc && inc.x != null ? inc : lin; if (!veri || veri.x == null) return;
@@ -653,16 +688,9 @@ html[data-etk-hareket="kapali"] *{animation:none!important;transition:none!impor
       egim = Math.abs(t) < .08 ? 0 : Math.max(-1, Math.min(1, t));
     }
     const a = lin && lin.x != null ? [lin.x, lin.y, lin.z] : yercekimi ? [inc.x - yercekimi[0], inc.y - yercekimi[1], inc.z - yercekimi[2]] : [0, 0, 0];
-    suz = suz.map((v, i) => v + (a[i] - v) * .6);             // yumuşatma: tek örneklik gürültü tetiklemesin
-    const [ex, ey] = Kar.ekrana(suz[0], suz[1], aci), g = Math.hypot(suz[0], suz[1], suz[2]), t = Date.now();
-    // Yön = hareketin İLK darbesi; durdururken gelen ters ivme sayılmaz (yeniden kurulmak için kısa sakinlik gerekir)
-    if (g < 2.5) { if (!sakin) sakin = t; if (t - sakin > 100 && t - sonSalla > 350) kurulu = true; return; }
-    sakin = 0;
-    if (kurulu && g > 5.5) {
-      kurulu = false; sonSalla = t;
-      const yatay = ex * isaret * ters, buyuk = Math.hypot(ex, ey);
-      Kar.silkele({ x: buyuk > 2 ? Math.max(-1, Math.min(1, yatay / buyuk * 1.4)) : 0, g });
-    } else if (!kurulu && t - sonSalla > 1200) kurulu = true;   // hiç durmadan sallanırsa da arada yeniden döksün
+    const [ex, ey] = Kar.ekrana(a[0], a[1], aci), t = performance.now();
+    const dt = onceki ? Math.max(.004, Math.min(.05, (t - onceki) / 1000)) : .016; onceki = t;
+    Kar.hareketVer(ex * isaret * ters, ey * isaret * ters, dt);
   }
   function dinle() {
     if (!dinliyor) { addEventListener('devicemotion', hareketDinle, { passive: true }); dinliyor = true; }
