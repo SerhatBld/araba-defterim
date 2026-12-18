@@ -500,7 +500,7 @@ html[data-etk-hareket="kapali"] *{animation:none!important;transition:none!impor
     const ekranda = yuzeyler.filter((b) => b.gorunur && b.rect.top > 4 && b.rect.top < kh && (b.sabit || b.rect.top < altSinir));
     if (t - cizim > 140) {
       const sn = Math.min(.4, (t - cizim) / 1000); cizim = t;
-      for (const b of ekranda) { if (t > duraklat) biriktir(b, sn); if (b.kirli) yiginCiz(b); }
+      for (const b of ekranda) { if (t > duraklat) biriktir(b, sn); kaydir(b, sn); if (b.kirli) yiginCiz(b); }
       for (const b of yuzeyler) if (b.gorunur && b.kirli) yiginCiz(b);
     }
     while (flakes.length < hedefSayi) flakes.push(yeniFlake(false));
@@ -585,6 +585,49 @@ html[data-etk-hareket="kapali"] *{animation:none!important;transition:none!impor
     if (n) E.titret([20, 30, 20]);
   };
   Kar.olcum = () => ({ n: dokulen.length, vx: dokulen.reduce((t, f) => t + f.vx, 0) / (dokulen.length || 1), enKucukVy: dokulen.reduce((t, f) => Math.min(t, f.vy), 1e9), egim });
+
+  // ---------- düğmeye dokununca: düğmeden küçük kar patlaması (tek yukarı saçılan yer) ----------
+  Kar.patlat = function (el) {
+    if (!kAcik || !el) return 0;
+    const r = el.getBoundingClientRect(), b = bilgi.get(el);
+    const tasan = b && b.yigin ? b.yigin.reduce((t, v) => t + v, 0) : 0;
+    const n = Math.min(40, 10 + Math.round(tasan / 12));
+    for (let i = 0; i < n && dokulen.length < 300; i++) dokulen.push({ kaynak: b, x: r.left + rnd(4, Math.max(5, r.width - 4)), y: r.top - rnd(0, 5), r: rnd(1.2, 2.8), vx: rnd(-110, 110), vy: -rnd(90, 230) });
+    if (b && b.yigin) { b.yigin.fill(0); yiginCiz(b); }
+    return n;
+  };
+  addEventListener('click', (e) => { const d = e.target.closest && e.target.closest('button'); if (d && kAcik && !d.closest('[data-etk],.karb')) Kar.patlat(d); }, true);
+  // ---------- parmak süpürür: kutunun üst kenarında sürüklenen yerdeki kar gider ----------
+  Kar.supur = function (px, py, dx) {
+    if (!kAcik) return 0;
+    let n = 0;
+    for (const b of tuvalli) {
+      if (!b.gorunur || !b.yigin) continue;
+      const x = px - b.rect.left, ust = b.rect.top;
+      if (x < -10 || x > b.w + 10 || py < ust - b.max - 14 || py > ust + 22) continue;
+      for (let i = Math.max(0, Math.floor((x - 16) / KOL)); i <= Math.min(b.yigin.length - 1, Math.ceil((x + 16) / KOL)); i++) {
+        const y = b.yigin[i]; if (y < .5) continue;
+        if (n < 8 && dokulen.length < 300 && Math.random() < .5) dokulen.push({ kaynak: b, x: b.rect.left + i * KOL, y: ust - y, r: rnd(1.2, 2.6), vx: (dx || 0) * 8 + rnd(-30, 30), vy: rnd(0, 30) });
+        b.yigin[i] = 0; n++;
+      }
+      yiginCiz(b);
+    }
+    return n;
+  };
+  let parmakX = null;
+  addEventListener('touchmove', (e) => { const p = e.touches[0]; if (!kAcik || !p) return; Kar.supur(p.clientX, p.clientY, parmakX == null ? 0 : p.clientX - parmakX); parmakX = p.clientX; }, { passive: true });
+  addEventListener('touchend', () => { parmakX = null; }, { passive: true });
+  addEventListener('pointermove', (e) => { if (kAcik && e.pointerType === 'mouse' && e.buttons === 1) Kar.supur(e.clientX, e.clientY, e.movementX); }, { passive: true });
+  // ---------- eğince birikmiş kar o yana kayar, kenardan dökülür ----------
+  function kaydir(b, dt) {
+    const guc = Math.abs(egim) - .28; if (guc <= 0) return;
+    const y = b.yigin, n = y.length, yon = egim > 0 ? 1 : -1, pay = Math.min(.5, guc * dt * 5);
+    const kenarI = yon > 0 ? n - 1 : 0, giden = y[kenarI] * pay;
+    for (let i = kenarI; i - yon >= 0 && i - yon < n; i -= yon) { const k = y[i - yon] * pay; y[i] += k; y[i - yon] -= k; }
+    y[kenarI] = Math.min(b.max, y[kenarI] - giden);
+    if (giden > .25 && dokulen.length < 300 && Math.random() < .35) dokulen.push({ kaynak: b, x: b.rect.left + (yon > 0 ? b.w - 3 : 3), y: b.rect.top, r: rnd(1.2, 2.6), vx: yon * rnd(10, 45), vy: rnd(0, 20) });
+    b.kirli = true;
+  }
 
   // ---------- sallama ----------
   let dinliyor = false, sinyal = false, reddedildi = false, izinSozu = null, bekliyor = false, sonSalla = 0, onceki = null;
